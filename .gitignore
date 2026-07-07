@@ -1,0 +1,33 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+
+# Xcode — réglages utilisateur & artefacts de build
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+build/
+DerivedData/
+*.moved-aside
+*.pbxuser
+*.hmap
+
+# App packaging
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# CocoaPods / Carthage (non utilisés, mais au cas où)
+Pods/
+Carthage/Build/
+
+# Claude Code (harness local — on garde CLAUDE.md, doc du repo)
+.claude/
+build_logs/
