@@ -101,6 +101,13 @@ Remote GitHub : compte `alexjuillardoff` (repo public).
   (`euros`, `pearls`, `rate`, `parseDecimal`). Ne pas reformater à la main dans les vues.
 - **iOS 26 strict** — pas de `#available`, pas de fallbacks.
 - **Pas de force-unwrap.**
+- **Fermeture du clavier** — approche native invisible, **pas** de barre d'accessoires
+  au-dessus du clavier : tap hors d'un champ (tap global non intrusif installé via
+  [`UIApplication.installTapToDismissKeyboard()`](TomorrowPay/UI/KeyboardDismiss.swift),
+  `cancelsTouchesInView = false`) + `.scrollDismissesKeyboard(.interactively)` sur les
+  ScrollView / Form. Indispensable car le clavier `decimalPad` n'a pas de touche retour.
+  Rejouer l'install au cold launch (`ContentView.task`), à l'apparition d'une sheet
+  (`.task`) et au retour foreground (`applicationDidBecomeActive`).
 
 ### Persistance & état
 
@@ -131,6 +138,8 @@ solde / dépenses / points de courbe ailleurs.
 ## STATE (au 2026-07-07)
 
 - App complète et fonctionnelle : compile (simulateur + device), installée et lancée
-  sur l'iPhone du user.
+  sur l'iPhone du user. Repo public poussé sur `github.com/alexjuillardoff/TomorrowPay`.
+- Clavier : fermeture par tap-hors-champ + glisser (pas de barre d'accessoires) — voir
+  convention ci-dessus.
 - Pistes ouvertes : icône d'app, répartition des dépenses par catégorie, export CSV,
   widget solde, objectif de budget.

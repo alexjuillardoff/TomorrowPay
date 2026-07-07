@@ -129,6 +129,9 @@ Le projet utilise des **groupes synchronisés au système de fichiers**
 - **Persistance** : `UserDefaultsCodec` (JSON) + stores `@MainActor ObservableObject` `.shared`.
 - **UI en français** via `String(localized:)`. Journalisation via `Log`, jamais `print()`.
 - **iOS 26 strict** : pas de `#available`, pas de fallbacks.
+- **Fermeture du clavier native** : tap hors du champ + glisser vers le bas
+  (`.scrollDismissesKeyboard(.interactively)`), sans barre d'accessoires — le clavier
+  `decimalPad` n'ayant pas de touche retour.
 
 ---
 

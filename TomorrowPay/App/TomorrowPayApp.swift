@@ -32,5 +32,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func applicationDidBecomeActive(_ application: UIApplication) {
         AppThemePreferenceStore.shared.reapplyIfFollowingSystem()
         AccentColorPreferenceStore.shared.applyToAllWindows()
+        application.installTapToDismissKeyboard()
     }
 }

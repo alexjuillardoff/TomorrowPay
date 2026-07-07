@@ -19,19 +19,9 @@ struct SettingsView: View {
                 accentSection
                 dataSection
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(AppTab.settings.title)
             .onAppear { rateText = ConverterViewModel.format(rate.eurosPerPearl) }
-            .toolbar {
-                ToolbarItem(placement: .keyboard) {
-                    HStack {
-                        Spacer()
-                        Button(String(localized: "OK")) {
-                            commitRate()
-                            rateFocused = false
-                        }
-                    }
-                }
-            }
         }
     }
 

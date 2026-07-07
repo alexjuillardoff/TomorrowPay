@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Feuille d'ajout d'une opération : recharge (euros → Perles) ou achat (Perles).
 struct AddTransactionView: View {
@@ -49,6 +50,7 @@ struct AddTransactionView: View {
                     TextField(String(localized: "Libellé (optionnel)"), text: $label)
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(String(localized: "Nouvelle opération"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -60,6 +62,7 @@ struct AddTransactionView: View {
                         .disabled(!canSave)
                 }
             }
+            .task { UIApplication.shared.installTapToDismissKeyboard() }
         }
     }
 

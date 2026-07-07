@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Conteneur racine : `TabView` à trois onglets (Convertir / Solde / Réglages).
 struct ContentView: View {
@@ -21,9 +22,11 @@ struct ContentView: View {
         }
         .task {
             // Cold launch : la scene n'était pas connectée quand les stores ont
-            // été matérialisés — on rejoue l'application du thème et du tint.
+            // été matérialisés — on rejoue l'application du thème et du tint,
+            // et on installe le tap-hors-champ qui referme le clavier.
             AppThemePreferenceStore.shared.applyToAllWindows()
             accentColor.applyToAllWindows()
+            UIApplication.shared.installTapToDismissKeyboard()
         }
     }
 }

@@ -32,14 +32,6 @@ struct ConverterView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(AppTab.converter.title)
-            .toolbar {
-                ToolbarItem(placement: .keyboard) {
-                    HStack {
-                        Spacer()
-                        Button(String(localized: "OK")) { focusedField = nil }
-                    }
-                }
-            }
         }
         // Recalcule le champ dépendant uniquement quand le champ source est actif.
         .onChange(of: viewModel.pearlsText) {
