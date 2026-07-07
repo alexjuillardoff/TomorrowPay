@@ -1,8 +1,12 @@
 import SwiftUI
 import UIKit
 
-/// Feuille d'ajout d'une opération : recharge (euros → Perles) ou achat (Perles).
+/// Feuille d'ajout d'une opération : recharge (euros ↔ Perles) ou achat (Perles).
 struct AddTransactionView: View {
+    /// Champ actif d'une recharge — sert à ne synchroniser que le champ dépendant
+    /// (évite les boucles de mise à jour), comme dans le convertisseur.
+    private enum Field { case euros, pearls }
+
     @EnvironmentObject private var store: TransactionStore
     @EnvironmentObject private var rate: ConversionRateStore
     @Environment(\.dismiss) private var dismiss
@@ -14,7 +18,7 @@ struct AddTransactionView: View {
     @State private var eurosText: String = ""
     @State private var category: TransactionCategory = .drink
 
-    @FocusState private var eurosFocused: Bool
+    @FocusState private var focusedField: Field?
 
     private var pearls: Double? { Formatting.parseDecimal(pearlsText) }
     private var euros: Double? { Formatting.parseDecimal(eurosText) }
@@ -76,7 +80,7 @@ struct AddTransactionView: View {
                 TextField("0", text: $eurosText)
                     .keyboardType(.decimalPad)
                     .multilineTextAlignment(.trailing)
-                    .focused($eurosFocused)
+                    .focused($focusedField, equals: .euros)
                 Text(verbatim: "€").foregroundStyle(.secondary)
             }
             HStack {
@@ -85,15 +89,20 @@ struct AddTransactionView: View {
                 TextField("0", text: $pearlsText)
                     .keyboardType(.decimalPad)
                     .multilineTextAlignment(.trailing)
+                    .focused($focusedField, equals: .pearls)
                 Text("Perles").foregroundStyle(.secondary)
             }
         } footer: {
-            Text("Au taux courant : \(Formatting.rate(rate.eurosPerPearl)). Ajuste les Perles si tu as reçu un bonus.")
+            Text("Saisis les euros payés **ou** les Perles créditées — l'autre se calcule au taux (\(Formatting.rate(rate.eurosPerPearl))). Ajuste librement si tu as reçu un bonus.")
         }
-        // Suggère les Perles depuis les euros tant que l'utilisateur édite le champ euros.
+        // Synchronise le champ dépendant selon celui qu'on édite (bidirectionnel).
         .onChange(of: eurosText) {
-            guard eurosFocused, let euros else { return }
+            guard focusedField == .euros, let euros else { return }
             pearlsText = ConverterViewModel.format(rate.pearls(forEuros: euros))
+        }
+        .onChange(of: pearlsText) {
+            guard focusedField == .pearls, let pearls else { return }
+            eurosText = ConverterViewModel.format(rate.euros(forPearls: pearls))
         }
     }
 
