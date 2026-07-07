@@ -41,6 +41,22 @@ final class TransactionStore: ObservableObject {
         persist()
     }
 
+    /// Fusionne des opérations importées (ex. synchro bracelet) en ignorant
+    /// celles déjà présentes (même `externalId`). Renvoie le nombre réellement
+    /// ajouté. Les opérations sans `externalId` sont toujours ajoutées.
+    @discardableResult
+    func merge(_ imported: [Transaction]) -> Int {
+        let knownExternalIds = Set(transactions.compactMap { $0.externalId })
+        let fresh = imported.filter { candidate in
+            guard let externalId = candidate.externalId else { return true }
+            return !knownExternalIds.contains(externalId)
+        }
+        guard !fresh.isEmpty else { return 0 }
+        transactions.append(contentsOf: fresh)
+        persist()
+        return fresh.count
+    }
+
     private func persist() {
         UserDefaultsCodec.saveJSON(transactions, key: Self.storageKey)
         Log.debug("[TransactionStore] count=\(transactions.count)")

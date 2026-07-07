@@ -23,6 +23,10 @@ exactement **combien tu as dépensé en euros**.
 - **Carnet d'opérations** — recharges et achats loggés (libellé, catégorie, date),
   suppression par balayage. Le solde et les dépenses en sont dérivés automatiquement.
 - **Taux modifiable** — ajuste la valeur d'une Perle selon l'édition Tomorrowland.
+- **Synchro bracelet (optionnelle)** — importe automatiquement ton historique réel de
+  recharges/achats depuis ton compte Tomorrowland : tu te connectes dans une WebView,
+  l'app capte l'historique WeezPay et le fusionne (sans doublons). Aucun mot de passe ni
+  jeton n'est stocké par l'app.
 - **Personnalisation** — thème clair / sombre / système et couleur d'accentuation.
 - **100 % local & privé** — aucune donnée ne quitte l'appareil (persistance `UserDefaults`).
 
@@ -54,7 +58,8 @@ TomorrowPay/
 ├── Features/                Une feature = un dossier
 │   ├── Converter/            ConverterView + ConverterViewModel
 │   ├── Ledger/               LedgerView, LedgerViewModel, AddTransactionView, TransactionRow
-│   └── Settings/             SettingsView (taux, thème, accent, reset)
+│   ├── Settings/             SettingsView (taux, thème, accent, reset)
+│   └── Sync/                 WalletSyncView + WebView + Mapper (import bracelet WeezPay)
 └── Shared/
     ├── Domain/              Transaction (modèle Codable)
     ├── Support/Core/        UserDefaultsCodec, Log, Formatting

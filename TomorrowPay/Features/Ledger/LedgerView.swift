@@ -6,6 +6,7 @@ struct LedgerView: View {
     @EnvironmentObject private var store: TransactionStore
     @EnvironmentObject private var rate: ConversionRateStore
     @State private var isAddingTransaction = false
+    @State private var isSyncing = false
 
     private var viewModel: LedgerViewModel {
         LedgerViewModel(transactions: store.transactions, eurosPerPearl: rate.eurosPerPearl)
@@ -21,6 +22,13 @@ struct LedgerView: View {
             .listStyle(.insetGrouped)
             .navigationTitle(AppTab.ledger.title)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        isSyncing = true
+                    } label: {
+                        Label(String(localized: "Synchroniser"), systemImage: "arrow.triangle.2.circlepath")
+                    }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         isAddingTransaction = true
@@ -31,6 +39,11 @@ struct LedgerView: View {
             }
             .sheet(isPresented: $isAddingTransaction) {
                 AddTransactionView()
+                    .environmentObject(store)
+                    .environmentObject(rate)
+            }
+            .sheet(isPresented: $isSyncing) {
+                WalletSyncView()
                     .environmentObject(store)
                     .environmentObject(rate)
             }

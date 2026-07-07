@@ -65,6 +65,10 @@ struct Transaction: Identifiable, Codable, Equatable {
     var euros: Double?
     var label: String
     var category: TransactionCategory?
+    /// Identifiant d'origine si l'opération vient d'une source externe
+    /// (ex. `"weezpay:664190"`). Sert à dédoublonner lors d'une re-synchro.
+    /// `nil` pour une saisie manuelle.
+    var externalId: String?
 
     init(
         id: UUID = UUID(),
@@ -73,7 +77,8 @@ struct Transaction: Identifiable, Codable, Equatable {
         pearls: Double,
         euros: Double? = nil,
         label: String,
-        category: TransactionCategory? = nil
+        category: TransactionCategory? = nil,
+        externalId: String? = nil
     ) {
         self.id = id
         self.date = date
@@ -82,5 +87,6 @@ struct Transaction: Identifiable, Codable, Equatable {
         self.euros = euros
         self.label = label
         self.category = category
+        self.externalId = externalId
     }
 }

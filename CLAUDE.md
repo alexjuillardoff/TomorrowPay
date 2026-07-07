@@ -29,9 +29,10 @@ TomorrowPay/
 ├── Features/
 │   ├── Converter/        ConverterView + ConverterViewModel
 │   ├── Ledger/           LedgerView, LedgerViewModel, AddTransactionView, Components/TransactionRow
-│   └── Settings/         SettingsView
+│   ├── Settings/         SettingsView
+│   └── Sync/             WalletSyncView, WalletSyncWebView, WalletSyncMapper (synchro bracelet)
 └── Shared/
-    ├── Domain/           Transaction (Codable : kind, pearls, euros?, label, category, date)
+    ├── Domain/           Transaction (Codable : kind, pearls, euros?, label, category, date, externalId?)
     ├── Support/Core/     UserDefaultsCodec, Log, Formatting
     └── Stores/           TransactionStore, ConversionRateStore,
                           AppThemePreferenceStore, AccentColorPreferenceStore
@@ -128,6 +129,29 @@ Toutes les grandeurs du solde vivent dans
 recalculé dans le corps de la vue (reste réactif aux stores). Ne pas recalculer
 solde / dépenses / points de courbe ailleurs.
 
+### Synchro bracelet (WeezPay) — `Features/Sync/`
+
+Import optionnel de l'historique réel du bracelet Tomorrowland. Le cashless (« Perles »)
+n'est pas géré par Tomorrowland mais par **Weezevent WeezPay** (`api.nemopay.net`) ;
+l'identité vient d'AWS Cognito côté `api.tomorrowland.com`, échangée en JWT WeezPay.
+
+**Choix d'archi : on ne réimplémente PAS l'auth.** Un `WKWebView` charge
+`my.tomorrowland.com/bracelets`, l'utilisateur se connecte lui-même, et un user script
+injecté (`atDocumentStart`, toutes frames) surcharge `fetch`/`XMLHttpRequest` pour
+**capter au vol** le corps JSON des réponses `api.nemopay.net/.../history` déjà émises
+par la page (avec son propre token). Le JSON remonte à Swift via un
+`WKScriptMessageHandler`. Aucun token/mot de passe manipulé ni stocké par l'app ; la
+session de login persiste dans le data store WebKit.
+
+- **Mapping** (`WalletSyncMapper`) : `amount/100` = Perles ; `type:"topup"` → recharge ;
+  `topup_type:"Incentive"` → bonus à **0 €** ; sinon → achat. Chaque ligne porte un
+  `externalId = "weezpay:<id>"` → `TransactionStore.merge(_:)` dédoublonne les re-synchros.
+- **Limite connue** : l'API ne fournit pas les euros réellement payés pour les top-ups en
+  ligne → les euros d'une recharge payée sont **estimés au taux courant**. Le taux réel se
+  lit dans le champ `exchange_rate` du widget (~1,90 €/Perle sur l'édition 2026).
+- **Fragile par nature** : dépend de motifs d'URL et de la forme JSON WeezPay ; org/widget
+  changent à chaque édition (non codés en dur — on filtre `api.nemopay.net` + `/history`).
+
 ### Ajouter une feature
 
 1. Créer `TomorrowPay/Features/<Name>/` (+ `Components/` si besoin) — pris automatiquement.
@@ -141,5 +165,7 @@ solde / dépenses / points de courbe ailleurs.
   sur l'iPhone du user. Repo public poussé sur `github.com/alexjuillardoff/TomorrowPay`.
 - Clavier : fermeture par tap-hors-champ + glisser (pas de barre d'accessoires) — voir
   convention ci-dessus.
+- **Synchro bracelet WeezPay** en place (import auto de l'historique via WKWebView +
+  hook fetch) — compile/installe ; le flux login+capture reste à valider sur device réel.
 - Pistes ouvertes : icône d'app, répartition des dépenses par catégorie, export CSV,
   widget solde, objectif de budget.
