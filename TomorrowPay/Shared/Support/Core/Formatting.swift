@@ -28,6 +28,29 @@ enum Formatting {
         date.formatted(.dateTime.day().month(.abbreviated).hour().minute())
     }
 
+    /// Heure seule, ex. « 14:32 ».
+    static func time(_ date: Date) -> String {
+        date.formatted(.dateTime.hour().minute())
+    }
+
+    /// En-tête de section jour : « Aujourd'hui », « Hier », sinon « mardi 20 juillet ».
+    static func sectionDay(_ date: Date) -> String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) { return String(localized: "Aujourd'hui") }
+        if calendar.isDateInYesterday(date) { return String(localized: "Hier") }
+        return date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+    }
+
+    /// Date + heure complètes pour une fiche détail, ex. « mardi 20 juillet 2026 à 14:32 ».
+    static func fullDateTime(_ date: Date) -> String {
+        date.formatted(.dateTime.weekday(.wide).day().month(.wide).year().hour().minute())
+    }
+
+    /// Perles signées, ex. « +10 Perles » / « −4,5 Perles ».
+    static func signedPearls(_ value: Double, credit: Bool) -> String {
+        "\(credit ? "+" : "−")\(pearls(abs(value)))"
+    }
+
     /// Taux de conversion lisible, ex. « 1 Perle = 1,50 € ».
     static func rate(_ eurosPerPearl: Double) -> String {
         "\(String(localized: "1 Perle")) = \(euros(eurosPerPearl))"
