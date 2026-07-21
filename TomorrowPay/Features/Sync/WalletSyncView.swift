@@ -9,7 +9,10 @@ struct WalletSyncView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var status: Status = .waiting
-    @State private var lastSyncCount: Int?
+    /// Nombre d'opérations dans le carnet avant cette synchro, figé au 1er import.
+    /// Le compteur affiché = delta réel du store (robuste aux captures multiples
+    /// et à la pagination, contrairement à un cumul par réponse).
+    @State private var baseline: Int?
 
     private enum Status: Equatable {
         case waiting
@@ -89,19 +92,31 @@ struct WalletSyncView: View {
     }
 
     private func handleCapture(url: String, body: String) {
-        guard WeezPay.isHistory(url) else { return }
-        guard let data = body.data(using: .utf8) else {
-            status = .unreadable
+        guard let data = body.data(using: .utf8) else { return }
+
+        // Config du widget : on en tire le taux réel euros/Perle de l'édition.
+        if WeezPay.isWidgetConfig(url) {
+            if let realRate = WalletSyncMapper.eurosPerPearl(fromWidgetConfig: data) {
+                rate.eurosPerPearl = realRate
+                Log.debug("[WalletSync] taux réel du widget: \(realRate) €/Perle")
+            }
             return
         }
+
+        guard WeezPay.isHistory(url) else { return }
+        if baseline == nil { baseline = store.transactions.count }
         do {
             let items = try WalletSyncMapper.decodeHistory(data)
             let transactions = WalletSyncMapper.transactions(from: items, eurosPerPearl: rate.eurosPerPearl)
-            let added = store.merge(transactions)
-            lastSyncCount = added
-            status = added > 0 ? .imported(added) : .upToDate
+            store.merge(transactions)
+            // Delta réel depuis le début de la synchro : toujours exact, même si
+            // la page nue (5 lignes) et les pages paginées arrivent séparément.
+            let delta = store.transactions.count - (baseline ?? store.transactions.count)
+            status = delta > 0 ? .imported(delta) : .upToDate
         } catch {
-            Log.error("[WalletSync] décodage historique: \(error)")
+            // Trace un extrait du corps brut : la forme JSON WeezPay change à
+            // chaque édition, ce prefix aide à diagnostiquer un futur échec.
+            Log.error("[WalletSync] décodage historique: \(error) — corps: \(body.prefix(500))")
             status = .unreadable
         }
     }

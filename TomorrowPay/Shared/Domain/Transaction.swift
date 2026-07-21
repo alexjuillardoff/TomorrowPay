@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// Nature d'une opération enregistrée dans le carnet.
 /// - `.topUp` : recharge (on paie des euros pour créditer des Perles).
@@ -50,12 +50,22 @@ enum TransactionCategory: String, Codable, CaseIterable, Identifiable {
         case .other: return "tag.fill"
         }
     }
+
+    /// Couleur d'accent de la catégorie (couleurs système adaptatives).
+    var color: Color {
+        switch self {
+        case .drink: return .blue
+        case .food:  return .orange
+        case .merch: return .purple
+        case .other: return .gray
+        }
+    }
 }
 
 /// Une opération du carnet TomorrowPay. Modèle Codable persisté localement
 /// via `TransactionStore`. Le solde et les dépenses en sont dérivés.
 struct Transaction: Identifiable, Codable, Equatable {
-    let id: UUID
+    var id: UUID
     var date: Date
     var kind: TransactionKind
     /// Perles créditées (recharge) ou débitées (achat). Toujours positif.
@@ -64,6 +74,9 @@ struct Transaction: Identifiable, Codable, Equatable {
     /// Pour un achat, `nil` : l'équivalent euro se dérive du taux de conversion.
     var euros: Double?
     var label: String
+    /// Point de vente / lieu de l'opération (ex. « TML F6.9 - Tomorrowland Burger »).
+    /// Renseigné par la synchro bracelet ; `nil` pour une saisie manuelle.
+    var place: String?
     var category: TransactionCategory?
     /// Identifiant d'origine si l'opération vient d'une source externe
     /// (ex. `"weezpay:664190"`). Sert à dédoublonner lors d'une re-synchro.
@@ -77,6 +90,7 @@ struct Transaction: Identifiable, Codable, Equatable {
         pearls: Double,
         euros: Double? = nil,
         label: String,
+        place: String? = nil,
         category: TransactionCategory? = nil,
         externalId: String? = nil
     ) {
@@ -86,7 +100,11 @@ struct Transaction: Identifiable, Codable, Equatable {
         self.pearls = pearls
         self.euros = euros
         self.label = label
+        self.place = place
         self.category = category
         self.externalId = externalId
     }
+
+    /// L'opération vient-elle de la synchro bracelet WeezPay ?
+    var isImported: Bool { externalId?.hasPrefix("weezpay:") ?? false }
 }

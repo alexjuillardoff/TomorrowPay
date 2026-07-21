@@ -54,8 +54,12 @@ struct WalletSyncWebView: UIViewRepresentable {
         }
     }
 
-    /// Hook JS : surcharge `fetch` et `XMLHttpRequest` pour renvoyer le corps des
-    /// réponses de l'API WeezPay. Idempotent (`__tpHooked`).
+    /// Hook JS : surcharge `fetch` et `XMLHttpRequest` pour renvoyer à Swift le
+    /// corps des réponses WeezPay utiles (`/history` et la config du widget), puis
+    /// **auto-pagine** l'historique. WeezPay ne renvoie que 5 lignes par défaut ;
+    /// on rejoue donc `/history?limit=…&offset=…` depuis le contexte de la page,
+    /// avec ses propres en-têtes d'auth (`Authorization`) — qui ne quittent jamais
+    /// la WebView — jusqu'à épuisement. Idempotent (`__tpHooked`).
     private static let hookScript = """
     (function() {
       if (window.__tpHooked) { return; }
@@ -65,20 +69,50 @@ struct WalletSyncWebView: UIViewRepresentable {
           window.webkit.messageHandlers.wallet.postMessage({ url: String(url), body: String(body) });
         } catch (e) {}
       }
-      function isTarget(u) {
-        return typeof u === 'string'
-          && u.indexOf('api.nemopay.net') !== -1
-          && (u.indexOf('/history') !== -1 || u.indexOf('/wallets') !== -1);
+      function isNemo(u) { return typeof u === 'string' && u.indexOf('api.nemopay.net') !== -1; }
+      function isHistory(u) { return isNemo(u) && u.indexOf('/history') !== -1; }
+      function isConfig(u) { return isNemo(u) && /\\/widgets\\/[^\\/?]+(\\?[^\\/]*)?$/.test(u); }
+      function isTarget(u) { return isHistory(u) || isConfig(u); }
+
+      var paginated = false;
+      function fetchAll(historyUrl, headers) {
+        if (paginated) { return; }
+        paginated = true;
+        var base = historyUrl.split('#')[0].split('?')[0];
+        var limit = 200;
+        function page(offset) {
+          var url = base + '?limit=' + limit + '&offset=' + offset;
+          fetch(url, { method: 'GET', headers: headers })
+            .then(function(r) { return r.text(); })
+            .then(function(t) {
+              post(url, t);
+              var arr = null;
+              try { arr = JSON.parse(t); } catch (e) {}
+              if (Array.isArray(arr) && arr.length >= limit && offset + limit < 5000) {
+                page(offset + limit);
+              }
+            })
+            .catch(function() {});
+        }
+        page(0);
       }
+
       var originalFetch = window.fetch;
       if (originalFetch) {
         window.fetch = function(input, init) {
           var url = (typeof input === 'string') ? input : (input && input.url);
+          var headers = {};
+          try {
+            var h = (init && init.headers) || (input && input.headers);
+            if (h) {
+              if (h.forEach) { h.forEach(function(val, key) { headers[key] = val; }); }
+              else { for (var k in h) { headers[k] = h[k]; } }
+            }
+          } catch (e) {}
           return originalFetch.apply(this, arguments).then(function(response) {
             try {
-              if (isTarget(url)) {
-                response.clone().text().then(function(text) { post(url, text); }).catch(function() {});
-              }
+              if (isTarget(url)) { response.clone().text().then(function(text) { post(url, text); }).catch(function() {}); }
+              if (isHistory(url)) { fetchAll(url, headers); }
             } catch (e) {}
             return response;
           });
@@ -89,10 +123,16 @@ struct WalletSyncWebView: UIViewRepresentable {
         window.XMLHttpRequest = function() {
           var xhr = new OriginalXHR();
           var requestUrl = null;
+          var hdrs = {};
           var originalOpen = xhr.open;
           xhr.open = function(method, u) { requestUrl = u; return originalOpen.apply(xhr, arguments); };
+          var originalSet = xhr.setRequestHeader;
+          xhr.setRequestHeader = function(k, v) { try { hdrs[k] = v; } catch (e) {} return originalSet.apply(xhr, arguments); };
           xhr.addEventListener('load', function() {
-            try { if (isTarget(requestUrl)) { post(requestUrl, xhr.responseText); } } catch (e) {}
+            try {
+              if (isTarget(requestUrl)) { post(requestUrl, xhr.responseText); }
+              if (isHistory(requestUrl)) { fetchAll(requestUrl, hdrs); }
+            } catch (e) {}
           });
           return xhr;
         };
