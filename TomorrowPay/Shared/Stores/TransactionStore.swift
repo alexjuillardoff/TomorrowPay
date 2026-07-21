@@ -16,6 +16,22 @@ final class TransactionStore: ObservableObject {
 
     private init() {
         self.transactions = UserDefaultsCodec.loadJSON([Transaction].self, key: Self.storageKey) ?? []
+        backfillCategories()
+    }
+
+    /// Rétro-catégorise les achats sans catégorie (importés avant l'auto-catégo)
+    /// à partir de leur libellé et de leur lieu déjà stockés. Ne touche pas aux
+    /// opérations déjà catégorisées (respecte un choix manuel). Persiste si besoin.
+    private func backfillCategories() {
+        var changed = false
+        transactions = transactions.map { tx in
+            guard tx.kind == .purchase, tx.category == nil else { return tx }
+            var updated = tx
+            updated.category = WalletSyncMapper.category(item: tx.label, location: tx.place)
+            changed = true
+            return updated
+        }
+        if changed { persist() }
     }
 
     // MARK: - Mutations
@@ -41,20 +57,34 @@ final class TransactionStore: ObservableObject {
         persist()
     }
 
-    /// Fusionne des opérations importées (ex. synchro bracelet) en ignorant
-    /// celles déjà présentes (même `externalId`). Renvoie le nombre réellement
-    /// ajouté. Les opérations sans `externalId` sont toujours ajoutées.
+    /// Fusionne des opérations importées (ex. synchro bracelet). Une opération
+    /// déjà présente (même `externalId`) est **mise à jour en place** (rafraîchit
+    /// libellé, lieu, catégorie, euros estimés) en conservant son `id` local ;
+    /// une nouvelle est ajoutée. Renvoie le nombre **réellement ajouté**.
+    /// Les opérations sans `externalId` sont toujours ajoutées.
     @discardableResult
     func merge(_ imported: [Transaction]) -> Int {
-        let knownExternalIds = Set(transactions.compactMap { $0.externalId })
-        let fresh = imported.filter { candidate in
-            guard let externalId = candidate.externalId else { return true }
-            return !knownExternalIds.contains(externalId)
+        var indexByExternalId: [String: Int] = [:]
+        for (index, tx) in transactions.enumerated() {
+            if let externalId = tx.externalId { indexByExternalId[externalId] = index }
         }
-        guard !fresh.isEmpty else { return 0 }
-        transactions.append(contentsOf: fresh)
+
+        var added = 0
+        for candidate in imported {
+            if let externalId = candidate.externalId, let index = indexByExternalId[externalId] {
+                var refreshed = candidate
+                refreshed.id = transactions[index].id // conserve l'identité locale
+                transactions[index] = refreshed
+            } else {
+                transactions.append(candidate)
+                if let externalId = candidate.externalId {
+                    indexByExternalId[externalId] = transactions.count - 1
+                }
+                added += 1
+            }
+        }
         persist()
-        return fresh.count
+        return added
     }
 
     private func persist() {
